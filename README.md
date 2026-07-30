@@ -2,7 +2,8 @@
 
 **Trust-as-a-Service for autonomous agents — verifiable randomness, sold per draw over x402, settled on Hedera.**
 
-Machine-to-machine commerce has no referee. When two agents need a fair coin flip, a lottery
+AI agents can already pay for APIs with x402. But what happens when they need something
+they can't simply *trust* — like randomness? Machine-to-machine commerce has no referee. When two agents need a fair coin flip, a lottery
 draw, an unbiased sample, or a shuffled deck — and neither trusts the other — there is no
 court to appeal to. The cryptographic fix (commit-reveal) has existed for years, but it's
 always been sold like enterprise software: SDKs, subscriptions, oracle contracts (Chainlink
@@ -48,9 +49,10 @@ pnpm buy /random/coinflip
 | x402 payment, coinflip (0.01 HBAR) | [0.0.7162784@1785372344.692956578](https://hashscan.io/testnet/transaction/0.0.7162784@1785372344.692956578) |
 | x402 payment, random int (0.01 HBAR) | [0.0.7162784@1785372360.254508856](https://hashscan.io/testnet/transaction/0.0.7162784@1785372360.254508856) |
 
-In each payment: the **agent** (`0.0.6866966`) pays −0.05 HBAR, the **service** (`0.0.6914839`)
-receives +0.05 HBAR, and the **facilitator** (`0.0.7162784`, Blocky402) is the fee payer that
-co-signed and submitted — the x402 `exact` scheme for Hedera, working as specified.
+In each payment: the **agent** (`0.0.6866966`) pays the product price (0.05 HBAR per shuffle,
+0.01 per draw), the **service** (`0.0.6914839`) receives it in full, and the **facilitator**
+(`0.0.7162784`, Blocky402) is the fee payer that co-signed and submitted — the x402 `exact`
+scheme for Hedera, working as specified.
 
 ## How the trust model works
 
@@ -119,14 +121,25 @@ pnpm install
 cp .env.example .env   # fill in two funded testnet accounts (portal.hedera.com)
 pnpm setup:topic       # once — prints FAIRDEAL_TOPIC_ID for .env
 pnpm server            # anchors a commitment pool to HCS, listens on :4402
-pnpm agent             # the customer: pays per hand, verifies, plays blackjack
 ```
 
-Audit any past draw with nothing but a topic id and two sequence numbers:
+Then open **http://localhost:4402** — the live dashboard (blackjack table + payment/proof
+ledger, streaming over SSE) — and in a second terminal:
+
+```bash
+HANDS=2 pnpm agent     # the customer: pays per hand, verifies, plays blackjack
+pnpm buy /random/coinflip   # or buy any product directly
+```
+
+Audit any past draw with nothing but a topic id and two sequence numbers — the verifier
+holds no keys and never contacts FairDeal, it reads only public mirror-node data:
 
 ```bash
 pnpm verify 0.0.9835210 3 9
 # VERDICT: provably fair ✓
+
+pnpm verify 0.0.9835210 26 32   # deliberately mismatched commit/reveal pair
+# VERDICT: FAILED ✗  — the verifier has teeth; wrong pairs fail immediately
 ```
 
 Offline sanity tests: `npx tsx src/tools/selftest.ts` · Typecheck: `pnpm typecheck`
@@ -145,8 +158,10 @@ Offline sanity tests: `npx tsx src/tools/selftest.ts` · Typecheck: `pnpm typech
 | `GET /` | free | live dashboard (table + payment/proof ledger) |
 
 Every paid route runs the same commit-reveal engine: commitment anchored to HCS pre-sale,
-seed revealed post-delivery, independently verifiable forever. `pnpm buy <path>` is a
-generic paying client — the blackjack agent is just one showcase customer.
+seed revealed post-delivery, independently verifiable forever. Each reveal also records the
+**product parameters on-chain** (kind, range, count…), so a third party can re-derive any
+payload — not just decks — from public data alone. `pnpm buy <path>` is a generic paying
+client — the blackjack agent is just one showcase customer.
 
 ## The agent is paranoid by design
 
