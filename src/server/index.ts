@@ -13,11 +13,14 @@
  * straight to PAY_TO, never through this process.
  */
 import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { Dealer } from "./dealer.js";
+import { broadcast, publishHandler, sseHandler } from "./events.js";
 import { makeHederaClient, fetchTopicMessage } from "../hedera/hcs.js";
 import { commitmentOf } from "../lib/fairness.js";
 
@@ -42,7 +45,7 @@ if (!FAIRDEAL_OPERATOR_ID || !FAIRDEAL_OPERATOR_KEY || !FAIRDEAL_TOPIC_ID) {
 const payTo = FAIRDEAL_PAYTO ?? FAIRDEAL_OPERATOR_ID;
 
 const hedera = makeHederaClient(FAIRDEAL_OPERATOR_ID, FAIRDEAL_OPERATOR_KEY);
-const dealer = new Dealer(hedera, FAIRDEAL_TOPIC_ID);
+const dealer = new Dealer(hedera, FAIRDEAL_TOPIC_ID, 4, broadcast);
 
 const facilitator = new HTTPFacilitatorClient({ url: FACILITATOR_URL });
 const resourceServer = new x402ResourceServer(facilitator).register(
@@ -51,6 +54,12 @@ const resourceServer = new x402ResourceServer(facilitator).register(
 );
 
 const app = express();
+
+// ── live dashboard (free): static page + SSE feed ────────────────────────
+const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../public");
+app.use(express.static(publicDir));
+app.get("/events", sseHandler);
+app.post("/events/publish", express.json(), publishHandler);
 
 app.use(
   paymentMiddleware(
@@ -110,7 +119,9 @@ app.get("/catalog", (_req, res) => {
 
 app.get("/draw/deck", async (_req, res) => {
   try {
-    res.json(await dealer.drawDeck());
+    const result = await dealer.drawDeck();
+    broadcast("sold", { product: "deck", hbar: Number(PRICE_DECK_TINYBARS) / 1e8 });
+    res.json(result);
   } catch (err) {
     res.status(503).json({ error: String(err) });
   }
@@ -120,7 +131,9 @@ app.get("/draw/dice", async (req, res) => {
   const count = Math.min(Math.max(Number(req.query.count ?? 2), 1), 32);
   const sides = Math.min(Math.max(Number(req.query.sides ?? 6), 2), 1000);
   try {
-    res.json(await dealer.drawDice(count, sides));
+    const result = await dealer.drawDice(count, sides);
+    broadcast("sold", { product: "dice", hbar: Number(PRICE_DICE_TINYBARS) / 1e8 });
+    res.json(result);
   } catch (err) {
     res.status(503).json({ error: String(err) });
   }

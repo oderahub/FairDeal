@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FairDeal — Live</title>
+<style>
+  /* ── Ward design tokens — Lane B "Document Grade" (warm paper, editorial) ── */
+  :root, .light {
+    --paper:#F7F4EC; --paper-elev:#FFFFFF; --rule-warm:#7A6F52; --rule-soft:#C9C2AC;
+    --ink:#111111; --ink-muted:#6E6B5F; --ink-subtle:#8E8B7E;
+    --accent:#1F3A8A; --accent-hover:#15296A;
+    --success:#2E7D32; --warn:#B5832B; --danger:#B0413E;
+    --card-face:#FFFFFF;
+  }
+  .dark {
+    --paper:#1A1614; --paper-elev:#221E1B; --rule-warm:#5C5343; --rule-soft:#3D3528;
+    --ink:#E8E4D5; --ink-muted:#A89D85; --ink-subtle:#807660;
+    --accent:#9BBAFF; --accent-hover:#C2D4FF;
+    --success:#66BB6A; --warn:#D9A847; --danger:#E07370;
+    --card-face:#F7F4EC;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body {
+    background:var(--paper); color:var(--ink);
+    font-family:Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    transition:background 200ms cubic-bezier(0.25,1,0.5,1);
+  }
+  .mono { font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  a { color:var(--accent); text-decoration:none; border-bottom:1px solid transparent; }
+  a:hover { color:var(--accent-hover); border-bottom-color:var(--accent-hover); }
+
+  .wrap { max-width:1200px; margin:0 auto; padding:0 28px 48px; }
+
+  /* top bar */
+  header {
+    display:flex; align-items:baseline; justify-content:space-between;
+    padding:22px 0 14px; border-bottom:2px solid var(--rule-warm);
+  }
+  .wordmark { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:15px;
+    font-weight:600; letter-spacing:0.3em; color:var(--ink); }
+  .wordmark .tick { color:var(--accent); }
+  .tagline { font-size:12px; color:var(--ink-muted); margin-left:16px; }
+  .hdr-right { display:flex; gap:20px; align-items:baseline;
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:0.16em; }
+  #themeBtn { background:none; border:none; cursor:pointer; color:var(--ink-subtle);
+    font:inherit; letter-spacing:inherit; text-transform:inherit; }
+  #themeBtn:hover { color:var(--ink); }
+
+  /* stats strip */
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:0;
+    border-bottom:1px solid var(--rule-soft); }
+  .stat { padding:16px 0 14px; border-right:1px solid var(--rule-soft); padding-left:16px; }
+  .stat:first-child { padding-left:0; }
+  .stat:last-child { border-right:none; }
+  .stat .label { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:10px;
+    text-transform:uppercase; letter-spacing:0.24em; color:var(--ink-subtle); }
+  .stat .value { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:26px;
+    font-weight:600; margin-top:6px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .stat .value.accent { color:var(--accent); }
+  .stat .value.good { color:var(--success); }
+
+  /* main grid */
+  main { display:grid; grid-template-columns:7fr 5fr; gap:36px; margin-top:26px; }
+  @media (max-width:900px){ main { grid-template-columns:1fr; } }
+
+  h2 { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; font-weight:600;
+    text-transform:uppercase; letter-spacing:0.16em; color:var(--ink);
+    border-bottom:2px solid var(--accent); padding-bottom:8px; }
+  .sub { font-size:12px; color:var(--ink-muted); margin-top:8px; }
+
+  /* table */
+  .seat { margin-top:22px; }
+  .seat .who { display:flex; justify-content:space-between; align-items:baseline; }
+  .seat .name { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:0.24em; color:var(--ink-subtle); }
+  .seat .total { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:13px;
+    color:var(--ink-muted); font-variant-numeric:tabular-nums; }
+  .cards { display:flex; gap:10px; margin-top:10px; min-height:76px; flex-wrap:wrap; }
+  .pcard {
+    width:52px; height:74px; border-radius:4px; background:var(--card-face);
+    border:1px solid var(--rule-warm); color:#111;
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:6px 7px; font-family:"JetBrains Mono",ui-monospace,monospace;
+    font-size:15px; font-weight:600; animation:cardIn 300ms cubic-bezier(0.25,1,0.5,1) both;
+  }
+  .pcard .bottom { align-self:flex-end; transform:rotate(180deg); }
+  .pcard.red { color:#B0413E; }
+  .pcard.back { background:repeating-linear-gradient(45deg,var(--rule-soft) 0 4px,transparent 4px 8px);
+    border-style:dashed; color:transparent; }
+  @keyframes cardIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+
+  .phase { margin-top:18px; font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:0.24em; color:var(--ink-subtle); min-height:16px; }
+  .verdict { margin-top:10px; padding:12px 16px; border-left:3px solid var(--rule-soft);
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:14px; font-weight:600;
+    letter-spacing:0.08em; color:var(--ink-muted); visibility:hidden; }
+  .verdict.win  { border-left-color:var(--success); color:var(--success); visibility:visible; }
+  .verdict.lose { border-left-color:var(--danger);  color:var(--danger);  visibility:visible; }
+  .verdict.push { border-left-color:var(--warn);    color:var(--warn);    visibility:visible; }
+
+  .provenance { margin-top:26px; border-top:1px solid var(--rule-soft); padding-top:12px;
+    font-size:12px; color:var(--ink-muted); }
+  .provenance .row { display:flex; justify-content:space-between; padding:5px 0;
+    border-bottom:1px solid var(--rule-soft); font-family:"JetBrains Mono",ui-monospace,monospace;
+    font-size:11px; }
+  .provenance .row span:first-child { text-transform:uppercase; letter-spacing:0.16em;
+    color:var(--ink-subtle); }
+  .check-ok { color:var(--success); } .check-bad { color:var(--danger); }
+
+  /* ledger */
+  #ledger { margin-top:14px; max-height:560px; overflow-y:auto; }
+  .entry { display:flex; gap:12px; padding:9px 2px; border-bottom:1px solid var(--rule-soft);
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11.5px; line-height:1.5;
+    animation:rowPulse 1500ms cubic-bezier(0.25,1,0.5,1) 1 both; }
+  @keyframes rowPulse {
+    0%,15% { background:color-mix(in srgb,var(--accent) 14%,transparent); }
+    100% { background:transparent; } }
+  .entry .ts { color:var(--ink-subtle); flex:0 0 58px; font-variant-numeric:tabular-nums; }
+  .entry .k { flex:0 0 92px; text-transform:uppercase; letter-spacing:0.1em; font-weight:600; }
+  .entry .body { color:var(--ink-muted); word-break:break-all; }
+  .k402   { color:var(--warn); }
+  .kpaid  { color:var(--accent); }
+  .kcheck { color:var(--success); }
+  .kfail  { color:var(--danger); }
+  .kanchor{ color:var(--ink-subtle); }
+  .kres   { color:var(--ink); }
+
+  @media (prefers-reduced-motion:reduce){ *{animation-duration:1ms!important;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div style="display:flex;align-items:baseline;">
+      <div class="wordmark">FAIR<span class="tick">DEAL</span></div>
+      <div class="tagline">provably-fair randomness · sold per draw · settled on Hedera via x402</div>
+    </div>
+    <div class="hdr-right">
+      <a id="topicLink" href="#" target="_blank" rel="noopener">HCS TOPIC —</a>
+      <button id="themeBtn">LIGHT</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Draws Sold</div><div class="value" id="stSold">0</div></div>
+    <div class="stat"><div class="label">HBAR Settled</div><div class="value accent" id="stHbar">0.00</div></div>
+    <div class="stat"><div class="label">Commits Anchored</div><div class="value" id="stCommits">0</div></div>
+    <div class="stat"><div class="label">Last Verdict</div><div class="value good" id="stVerdict">—</div></div>
+  </div>
+
+  <main>
+    <section>
+      <h2>The Table</h2>
+      <div class="sub">an autonomous agent buys each shuffle for 0.05 HBAR — and refuses any deal it cannot prove fair</div>
+
+      <div class="seat">
+        <div class="who"><span class="name">Dealer</span><span class="total" id="dealerTotal"></span></div>
+        <div class="cards" id="dealerCards"></div>
+      </div>
+      <div class="seat">
+        <div class="who"><span class="name">Agent · <span id="agentAcct">—</span></span><span class="total" id="meTotal"></span></div>
+        <div class="cards" id="meCards"></div>
+      </div>
+
+      <div class="phase" id="phase">waiting for agent…</div>
+      <div class="verdict" id="verdict"></div>
+
+      <div class="provenance">
+        <div class="row"><span>Payment</span><span id="pvPay">—</span></div>
+        <div class="row"><span>Commitment matches</span><span id="pvC1">—</span></div>
+        <div class="row"><span>Deck re-derived from seed</span><span id="pvC2">—</span></div>
+        <div class="row"><span>Commit on HCS before payment</span><span id="pvC3">—</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Payment + Proof Ledger</h2>
+      <div class="sub">every event below is backed by a public Hedera testnet artifact</div>
+      <div id="ledger"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { sold:0, hbar:0, commits:0 };
+
+  // theme toggle (Ward: class on <html>)
+  $("themeBtn").addEventListener("click", () => {
+    const el = document.documentElement;
+    const dark = el.classList.toggle("dark");
+    el.classList.toggle("light", !dark);
+    $("themeBtn").textContent = dark ? "LIGHT" : "DARK";
+  });
+
+  fetch("/catalog").then(r => r.json()).then(c => {
+    $("topicLink").textContent = "HCS TOPIC " + c.hcsTopic;
+    $("topicLink").href = c.hashscan;
+  }).catch(() => {});
+
+  function ledger(kindClass, kindLabel, bodyNodes) {
+    const row = document.createElement("div"); row.className = "entry";
+    const ts = document.createElement("span"); ts.className = "ts";
+    ts.textContent = new Date().toTimeString().slice(0, 8);
+    const k = document.createElement("span"); k.className = "k " + kindClass;
+    k.textContent = kindLabel;
+    const body = document.createElement("span"); body.className = "body";
+    for (const n of bodyNodes) body.append(n);
+    row.append(ts, k, body);
+    const box = $("ledger");
+    box.prepend(row);
+    while (box.children.length > 120) box.lastChild.remove();
+  }
+  const text = s => document.createTextNode(s);
+  const link = (href, label) => {
+    const a = document.createElement("a");
+    a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = label;
+    return a;
+  };
+
+  function renderCards(el, cards, hideFirst) {
+    el.replaceChildren();
+    cards.forEach((c, i) => {
+      const d = document.createElement("div");
+      if (hideFirst && i === 1) { d.className = "pcard back"; d.textContent = "?"; }
+      else {
+        const red = c.includes("♥") || c.includes("♦");
+        d.className = "pcard" + (red ? " red" : "");
+        const top = document.createElement("span"); top.textContent = c;
+        const bot = document.createElement("span"); bot.className = "bottom"; bot.textContent = c;
+        d.append(top, bot);
+      }
+      el.append(d);
+    });
+  }
+
+  function resetProvenance() {
+    for (const id of ["pvPay","pvC1","pvC2","pvC3"]) { $(id).textContent = "—"; $(id).className = ""; }
+    $("verdict").className = "verdict"; $("verdict").textContent = "";
+  }
+  const checkSlots = { "commitment matches":"pvC1", "deck re-derived from seed":"pvC2", "commit on HCS before payment":"pvC3" };
+
+  const es = new EventSource("/events");
+  es.onmessage = m => {
+    const e = JSON.parse(m.data);
+    switch (e.kind) {
+      case "session":
+        $("agentAcct").textContent = e.account;
+        ledger("kres", "SESSION", [text(`agent ${e.account} · spend cap ${e.capHbar} HBAR`)]);
+        break;
+      case "hand":
+        resetProvenance();
+        $("phase").textContent = `hand ${e.n} — requesting shuffle`;
+        ledger("kres", `HAND ${e.n}`, [text("agent requests a provably-fair shuffle")]);
+        break;
+      case "http402":
+        $("phase").textContent = "402 payment required";
+        ledger("k402", "HTTP 402", [text(`${e.route} · payment required · ${e.price}`)]);
+        break;
+      case "paid":
+        state.sold += 0; state.hbar += e.hbar; // sold counted server-side
+        $("stHbar").textContent = state.hbar.toFixed(2);
+        $("pvPay").textContent = "✓ 0.05 HBAR settled"; $("pvPay").className = "check-ok";
+        $("phase").textContent = "payment settled on Hedera testnet";
+        ledger("kpaid", "PAID", [text(`${e.hbar} HBAR → `), link(e.url, e.tx)]);
+        break;
+      case "sold":
+        state.sold += 1;
+        $("stSold").textContent = String(state.sold);
+        break;
+      case "commit":
+        state.commits += 1;
+        $("stCommits").textContent = String(state.commits);
+        ledger("kanchor", "COMMIT", [text(`seq ${e.seq} · ${e.commitment}… anchored to HCS pre-sale`)]);
+        break;
+      case "reveal":
+        ledger("kanchor", "REVEAL", [text(`seq ${e.revealSeq} · seed disclosed for commit seq ${e.commitSeq}`)]);
+        break;
+      case "check": {
+        const slot = checkSlots[e.name];
+        if (slot) { $(slot).textContent = e.ok ? "✓" : "✗ FAILED"; $(slot).className = e.ok ? "check-ok" : "check-bad"; }
+        ledger(e.ok ? "kcheck" : "kfail", e.ok ? "VERIFY ✓" : "VERIFY ✗", [text(e.name)]);
+        break;
+      }
+      case "fair":
+        if (e.ok) {
+          $("stVerdict").textContent = "FAIR ✓";
+          $("phase").textContent = "deal is provably fair — playing";
+          ledger("kcheck", "FAIR ✓", [text(`commit seq ${e.commitSeq} → reveal seq ${e.revealSeq} · deal accepted`)]);
+        } else {
+          $("stVerdict").textContent = "REFUSED";
+          $("phase").textContent = "proof failed — agent refuses the deal";
+          ledger("kfail", "REFUSED", [text("fairness proof failed — agent will not pay again")]);
+        }
+        break;
+      case "state":
+        renderCards($("dealerCards"), e.dealer, e.hideDealer);
+        renderCards($("meCards"), e.me, false);
+        $("meTotal").textContent = e.meTotal;
+        $("dealerTotal").textContent = e.hideDealer ? "" : e.dealerTotal;
+        $("phase").textContent = e.phase;
+        break;
+      case "result": {
+        const v = $("verdict");
+        v.textContent = `${e.verdict}${e.dealer ? ` — agent ${e.me} vs dealer ${e.dealer}` : ` — ${e.reason}`}`;
+        v.className = "verdict " + (e.verdict === "AGENT WINS" ? "win" : e.verdict === "PUSH" ? "push" : "lose");
+        ledger("kres", "RESULT", [text(v.textContent)]);
+        break;
+      }
+      case "done":
+        $("phase").textContent = `session over — ${e.spentHbar} HBAR across ${e.hands} provably-fair hands`;
+        ledger("kres", "DONE", [text(`${e.spentHbar} HBAR spent · ${e.hands} hands · every draw independently verified`)]);
+        break;
+    }
+  };
+})();
+</script>
+</body>
+</html>

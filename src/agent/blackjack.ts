@@ -41,6 +41,15 @@ const MAX_SPEND_TINYBARS = 50_000_000n; // 0.5 HBAR
 let spentTinybars = 0n;
 const PRICE_PER_DECK = 5_000_000n;
 
+/** Fire-and-forget narration to the live dashboard (SSE relay on the server). */
+function emit(kind: string, data: Record<string, unknown> = {}): void {
+  void fetch(`${FAIRDEAL_URL}/events/publish`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, ...data }),
+  }).catch(() => {});
+}
+
 const signer = createClientHederaSigner(
   AGENT_ACCOUNT_ID,
   PrivateKey.fromStringECDSA(AGENT_PRIVATE_KEY),
@@ -79,12 +88,14 @@ async function retry<T>(fn: () => Promise<T | null>, tries = 10, delayMs = 2000)
 // ── one hand ─────────────────────────────────────────────────────────────
 async function playHand(n: number): Promise<void> {
   console.log(`\n━━━ HAND ${n} ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+  emit("hand", { n });
 
   if (spentTinybars + PRICE_PER_DECK > MAX_SPEND_TINYBARS) {
     throw new Error("session spend cap reached — refusing to pay");
   }
 
   console.log("→ requesting shuffle… (server will demand payment)");
+  emit("http402", { route: "/draw/deck", price: "0.05 HBAR" });
   const res = await payingFetch(`${FAIRDEAL_URL}/draw/deck`);
   if (!res.ok) throw new Error(`draw failed: ${res.status} ${await res.text()}`);
   const result = (await res.json()) as DeckResult;
@@ -98,6 +109,7 @@ async function playHand(n: number): Promise<void> {
     console.log(`✓ paid 0.05 HBAR — settled on Hedera testnet`);
     console.log(`  tx: ${paymentTx}`);
     console.log(`  ${hashscanTxUrl(paymentTx ?? "")}`);
+    emit("paid", { tx: paymentTx, hbar: 0.05, url: hashscanTxUrl(paymentTx ?? "") });
   } else {
     console.log("⚠ no PAYMENT-RESPONSE header (was the route actually gated?)");
   }
@@ -108,10 +120,12 @@ async function playHand(n: number): Promise<void> {
 
   const commitmentOk = commitmentOf(proof.seed) === proof.commitment;
   console.log(`  [1/3] commitment = sha256(domain+seed)  ${commitmentOk ? "✓" : "✗ MISMATCH"}`);
+  emit("check", { name: "commitment matches", ok: commitmentOk });
 
   const rederived = deckFromSeed(proof.seed);
   const deckOk = JSON.stringify(rederived) === JSON.stringify(result.deck);
   console.log(`  [2/3] deck re-derived from seed          ${deckOk ? "✓" : "✗ MISMATCH"}`);
+  emit("check", { name: "deck re-derived from seed", ok: deckOk });
 
   const commitMsg = await retry(() =>
     fetchTopicMessage(proof.topicId, proof.commit.sequenceNumber),
@@ -134,35 +148,52 @@ async function playHand(n: number): Promise<void> {
   } else {
     console.log("  [3/3] ✗ commit message not found on mirror node");
   }
+  emit("check", { name: "commit on HCS before payment", ok: orderOk });
 
   if (!commitmentOk || !deckOk || !orderOk) {
     console.log("✗ REFUSING RESULT — fairness proof failed. This deal cannot be trusted.");
+    emit("fair", { ok: false });
     return;
   }
   console.log("✓ deal is provably fair — playing.");
+  emit("fair", { ok: true, commitSeq: proof.commit.sequenceNumber, revealSeq: proof.reveal.sequenceNumber });
 
   // ── play ────────────────────────────────────────────────────────────────
   const deck = [...result.deck];
   const draw = () => deck.shift()!;
   const me = [draw(), draw()];
   const dealer = [draw(), draw()];
+  const pause = () => new Promise(r => setTimeout(r, 900)); // dashboard pacing
+
+  const state = (phase: string, hideDealer = true) =>
+    emit("state", { me: [...me], dealer: [...dealer], hideDealer, phase, meTotal: handValue(me), dealerTotal: handValue(dealer) });
 
   console.log(`  agent : ${me.join(" ")}  (${handValue(me)})`);
   console.log(`  dealer: ${dealer[0]} ▮▮`);
+  state("deal");
+  await pause();
 
   while (handValue(me) < 16) {
     me.push(draw());
     console.log(`  agent hits → ${me.join(" ")}  (${handValue(me)})`);
+    state("agent hits");
+    await pause();
   }
   const myTotal = handValue(me);
   if (myTotal > 21) {
     console.log("  agent busts — dealer wins.");
+    state("agent busts", false);
+    emit("result", { verdict: "DEALER WINS", reason: "agent busts", me: myTotal });
     return;
   }
   console.log(`  dealer reveals: ${dealer.join(" ")}  (${handValue(dealer)})`);
+  state("dealer reveals", false);
+  await pause();
   while (handValue(dealer) < 17) {
     dealer.push(draw());
     console.log(`  dealer hits → ${dealer.join(" ")}  (${handValue(dealer)})`);
+    state("dealer hits", false);
+    await pause();
   }
   const dealerTotal = handValue(dealer);
   const verdict =
@@ -172,6 +203,7 @@ async function playHand(n: number): Promise<void> {
         ? "PUSH"
         : "DEALER WINS";
   console.log(`  ${verdict}  (agent ${myTotal} vs dealer ${dealerTotal})`);
+  emit("result", { verdict, me: myTotal, dealer: dealerTotal });
 }
 
 // ── session ──────────────────────────────────────────────────────────────
@@ -179,11 +211,14 @@ console.log("FairDeal blackjack agent");
 console.log(`  account   ${AGENT_ACCOUNT_ID}`);
 console.log(`  service   ${FAIRDEAL_URL}`);
 console.log(`  spend cap ${Number(MAX_SPEND_TINYBARS) / 1e8} HBAR`);
+emit("session", { account: AGENT_ACCOUNT_ID, capHbar: Number(MAX_SPEND_TINYBARS) / 1e8 });
 
 const hands = Number(HANDS);
 for (let i = 1; i <= hands; i++) {
   await playHand(i);
+  await new Promise(r => setTimeout(r, 1500));
 }
 console.log(
   `\nsession over — spent ${Number(spentTinybars) / 1e8} HBAR across ${hands} provably-fair hands.`,
 );
+emit("done", { spentHbar: Number(spentTinybars) / 1e8, hands });

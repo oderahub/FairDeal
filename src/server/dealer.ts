@@ -63,6 +63,8 @@ export class Dealer {
     private readonly client: Client,
     private readonly topicId: string,
     private readonly poolTarget = 4,
+    /** Optional dashboard hook — fired on commit/reveal anchoring. */
+    private readonly onEvent: (kind: string, data: Record<string, unknown>) => void = () => {},
   ) {}
 
   /** Anchor one fresh commitment to HCS. */
@@ -87,6 +89,11 @@ export class Dealer {
     console.log(
       `[dealer] committed ${id.slice(0, 8)}… → HCS seq ${commit.sequenceNumber} (${commitment.slice(0, 16)}…)`,
     );
+    this.onEvent("commit", {
+      id,
+      seq: commit.sequenceNumber,
+      commitment: commitment.slice(0, 16),
+    });
     return record;
   }
 
@@ -134,6 +141,11 @@ export class Dealer {
     console.log(
       `[dealer] revealed  ${pending.id.slice(0, 8)}… → HCS seq ${reveal.sequenceNumber}`,
     );
+    this.onEvent("reveal", {
+      id: pending.id,
+      commitSeq: pending.commit.sequenceNumber,
+      revealSeq: reveal.sequenceNumber,
+    });
     return { pending, reveal };
   }
 
