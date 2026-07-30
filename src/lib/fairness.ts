@@ -100,6 +100,26 @@ export function diceFromSeed(seed: string, count: number, sides: number): number
   return Array.from({ length: count }, () => rng.nextInt(sides) + 1);
 }
 
+/** Deterministic uniform integers in [min, max] from a seed. */
+export function intsFromSeed(seed: string, count: number, min: number, max: number): number[] {
+  if (max < min) throw new Error("max < min");
+  const rng = new SeededRng(seed);
+  return Array.from({ length: count }, () => min + rng.nextInt(max - min + 1));
+}
+
+/** Deterministic bytes (hex) from a seed. */
+export function bytesFromSeed(seed: string, n: number): string {
+  const rng = new SeededRng(seed);
+  let out = "";
+  for (let i = 0; i < n; i++) out += rng.nextInt(256).toString(16).padStart(2, "0");
+  return out;
+}
+
+/** Deterministic coin flip from a seed. */
+export function coinflipFromSeed(seed: string): "heads" | "tails" {
+  return new SeededRng(seed).nextInt(2) === 0 ? "heads" : "tails";
+}
+
 /** Hash of a delivered deck, included in the HCS reveal message. */
 export function deckHash(deck: string[]): string {
   return sha256Hex(deck.join(","));

@@ -36,6 +36,8 @@ export interface RevealMessage {
   id: string;
   seed: string;
   deckHash: string;
+  /** What was derived from the seed, with parameters — so third parties can re-derive. */
+  product?: { kind: string; [key: string]: unknown };
 }
 
 export function makeHederaClient(operatorId: string, operatorKey: string): Client {

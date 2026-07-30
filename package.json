@@ -8,6 +8,7 @@
     "server": "tsx src/server/index.ts",
     "agent": "tsx src/agent/blackjack.ts",
     "verify": "tsx src/tools/verify.ts",
+    "buy": "tsx src/tools/buy.ts",
     "setup:topic": "tsx src/tools/create-topic.ts",
     "typecheck": "tsc --noEmit"
   },

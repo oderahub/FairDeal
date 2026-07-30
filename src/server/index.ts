@@ -85,6 +85,36 @@ app.use(
         },
         description: "Provably-fair dice rolls (?count=&sides=), commit-reveal anchored on HCS.",
       },
+      "GET /random/int": {
+        accepts: {
+          scheme: "exact",
+          network: "hedera:testnet",
+          payTo,
+          price: { amount: PRICE_DICE_TINYBARS, asset: "0.0.0" },
+          maxTimeoutSeconds: 120,
+        },
+        description: "Provably-fair uniform integers (?min=&max=&count=), commit-reveal on HCS.",
+      },
+      "GET /random/bytes": {
+        accepts: {
+          scheme: "exact",
+          network: "hedera:testnet",
+          payTo,
+          price: { amount: PRICE_DICE_TINYBARS, asset: "0.0.0" },
+          maxTimeoutSeconds: 120,
+        },
+        description: "Provably-fair random bytes (?n=), commit-reveal anchored on HCS.",
+      },
+      "GET /random/coinflip": {
+        accepts: {
+          scheme: "exact",
+          network: "hedera:testnet",
+          payTo,
+          price: { amount: PRICE_DICE_TINYBARS, asset: "0.0.0" },
+          maxTimeoutSeconds: 120,
+        },
+        description: "Provably-fair coin flip, commit-reveal anchored on HCS.",
+      },
     },
     resourceServer,
   ),
@@ -108,6 +138,21 @@ app.get("/catalog", (_req, res) => {
         route: "GET /draw/dice?count=2&sides=6",
         price: `${Number(PRICE_DICE_TINYBARS) / 1e8} HBAR`,
         returns: "dice rolls + commit-reveal proof",
+      },
+      {
+        route: "GET /random/int?min=0&max=100&count=1",
+        price: `${Number(PRICE_DICE_TINYBARS) / 1e8} HBAR`,
+        returns: "uniform integers + proof",
+      },
+      {
+        route: "GET /random/bytes?n=32",
+        price: `${Number(PRICE_DICE_TINYBARS) / 1e8} HBAR`,
+        returns: "hex bytes + proof",
+      },
+      {
+        route: "GET /random/coinflip",
+        price: `${Number(PRICE_DICE_TINYBARS) / 1e8} HBAR`,
+        returns: "heads|tails + proof",
       },
     ],
     trustModel:
@@ -133,6 +178,44 @@ app.get("/draw/dice", async (req, res) => {
   try {
     const result = await dealer.drawDice(count, sides);
     broadcast("sold", { product: "dice", hbar: Number(PRICE_DICE_TINYBARS) / 1e8 });
+    res.json(result);
+  } catch (err) {
+    res.status(503).json({ error: String(err) });
+  }
+});
+
+app.get("/random/int", async (req, res) => {
+  const count = Math.min(Math.max(Number(req.query.count ?? 1), 1), 128);
+  const min = Number(req.query.min ?? 0);
+  const max = Number(req.query.max ?? 100);
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max < min || max - min >= 2 ** 32) {
+    res.status(400).json({ error: "need integers min <= max with range < 2^32" });
+    return;
+  }
+  try {
+    const result = await dealer.drawInts(count, min, max);
+    broadcast("sold", { product: "int", hbar: Number(PRICE_DICE_TINYBARS) / 1e8 });
+    res.json(result);
+  } catch (err) {
+    res.status(503).json({ error: String(err) });
+  }
+});
+
+app.get("/random/bytes", async (req, res) => {
+  const n = Math.min(Math.max(Number(req.query.n ?? 32), 1), 1024);
+  try {
+    const result = await dealer.drawBytes(n);
+    broadcast("sold", { product: "bytes", hbar: Number(PRICE_DICE_TINYBARS) / 1e8 });
+    res.json(result);
+  } catch (err) {
+    res.status(503).json({ error: String(err) });
+  }
+});
+
+app.get("/random/coinflip", async (_req, res) => {
+  try {
+    const result = await dealer.drawCoinflip();
+    broadcast("sold", { product: "coinflip", hbar: Number(PRICE_DICE_TINYBARS) / 1e8 });
     res.json(result);
   } catch (err) {
     res.status(503).json({ error: String(err) });

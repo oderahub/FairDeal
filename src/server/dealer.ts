@@ -10,10 +10,13 @@ import { randomUUID } from "node:crypto";
 import type { Client } from "@hiero-ledger/sdk";
 import {
   COMMIT_DOMAIN,
+  bytesFromSeed,
+  coinflipFromSeed,
   commitmentOf,
   deckFromSeed,
   deckHash,
   diceFromSeed,
+  intsFromSeed,
   newSeed,
 } from "../lib/fairness.js";
 import {
@@ -52,6 +55,12 @@ export interface DiceResult {
   kind: "dice";
   rolls: number[];
   sides: number;
+  proof: ProofBundle;
+}
+
+export interface RandomResult {
+  kind: "int" | "bytes" | "coinflip";
+  value: unknown;
   proof: ProofBundle;
 }
 
@@ -126,6 +135,7 @@ export class Dealer {
 
   /** Pop a committed seed, reveal it on HCS, return result + proof. */
   private async settle(
+    product: { kind: string; [key: string]: unknown },
     buildResult: (seed: string) => { payloadHash: string },
   ): Promise<{ pending: PendingCommit; reveal: HcsAnchor }> {
     const pending = this.pool.shift();
@@ -137,6 +147,7 @@ export class Dealer {
       id: pending.id,
       seed: pending.seed,
       deckHash: buildResult(pending.seed).payloadHash,
+      product,
     });
     console.log(
       `[dealer] revealed  ${pending.id.slice(0, 8)}… → HCS seq ${reveal.sequenceNumber}`,
@@ -169,7 +180,7 @@ export class Dealer {
 
   async drawDeck(): Promise<DeckResult> {
     let deck: string[] = [];
-    const { pending, reveal } = await this.settle(seed => {
+    const { pending, reveal } = await this.settle({ kind: "deck" }, seed => {
       deck = deckFromSeed(seed);
       return { payloadHash: deckHash(deck) };
     });
@@ -178,10 +189,37 @@ export class Dealer {
 
   async drawDice(count: number, sides: number): Promise<DiceResult> {
     let rolls: number[] = [];
-    const { pending, reveal } = await this.settle(seed => {
+    const { pending, reveal } = await this.settle({ kind: "dice", count, sides }, seed => {
       rolls = diceFromSeed(seed, count, sides);
       return { payloadHash: deckHash(rolls.map(String)) };
     });
     return { kind: "dice", rolls, sides, proof: this.proof(pending, reveal) };
+  }
+
+  async drawInts(count: number, min: number, max: number): Promise<RandomResult> {
+    let value: number[] = [];
+    const { pending, reveal } = await this.settle({ kind: "int", count, min, max }, seed => {
+      value = intsFromSeed(seed, count, min, max);
+      return { payloadHash: deckHash(value.map(String)) };
+    });
+    return { kind: "int", value, proof: this.proof(pending, reveal) };
+  }
+
+  async drawBytes(n: number): Promise<RandomResult> {
+    let value = "";
+    const { pending, reveal } = await this.settle({ kind: "bytes", n }, seed => {
+      value = bytesFromSeed(seed, n);
+      return { payloadHash: deckHash([value]) };
+    });
+    return { kind: "bytes", value, proof: this.proof(pending, reveal) };
+  }
+
+  async drawCoinflip(): Promise<RandomResult> {
+    let value: "heads" | "tails" = "heads";
+    const { pending, reveal } = await this.settle({ kind: "coinflip" }, seed => {
+      value = coinflipFromSeed(seed);
+      return { payloadHash: deckHash([value]) };
+    });
+    return { kind: "coinflip", value, proof: this.proof(pending, reveal) };
   }
 }

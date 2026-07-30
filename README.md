@@ -1,11 +1,12 @@
 # FairDeal 🎴
 
-**Provably-fair randomness, sold one draw at a time — over x402, settled on Hedera.**
+**Trust-as-a-Service for autonomous agents — verifiable randomness, sold per draw over x402, settled on Hedera.**
 
-Every card game, lottery, loot box, and raffle runs on randomness the player has to *trust*.
-The cryptographic fix (commit-reveal) has existed for years, but it's always been sold like
-enterprise software: SDKs, subscriptions, oracle contracts. If you need **one** fair shuffle,
-there's no counter to buy it at.
+Machine-to-machine commerce has no referee. When two agents need a fair coin flip, a lottery
+draw, an unbiased sample, or a shuffled deck — and neither trusts the other — there is no
+court to appeal to. The cryptographic fix (commit-reveal) has existed for years, but it's
+always been sold like enterprise software: SDKs, subscriptions, oracle contracts (Chainlink
+VRF and friends). If you need **one** fair draw, there's no counter to buy it at.
 
 FairDeal is that counter. It's an HTTP endpoint:
 
@@ -20,6 +21,22 @@ No account. No API key. No subscription. No trust. **Fairness as a commodity.**
 Think Chainlink-VRF-shaped value, but consumable as a plain HTTP call by anything that can
 pay — which, thanks to x402, now includes autonomous agents.
 
+**Blackjack is just the demo.** The primitive underneath is general: one commit-reveal engine,
+HCS-anchored, selling any shape of verifiable randomness per call —
+
+| you need | endpoint | who buys it |
+|---|---|---|
+| a fair shuffle | `/draw/deck` | games, tournaments |
+| dice / uniform ints | `/draw/dice`, `/random/int` | lotteries, NFT mint ordering, raffles |
+| unbiased bytes | `/random/bytes` | sampling, simulations, nonces, benchmarks |
+| a coin flip | `/random/coinflip` | leader election, A/B splits, dispute resolution between agents |
+
+```bash
+pnpm buy /random/coinflip
+# paid → 0.0.7162784@1785372344.692956578
+# { "kind": "coinflip", "value": "heads", "proof": { …HCS commit seq 19, reveal seq 24… } }
+```
+
 ## Live artifacts (Hedera testnet)
 
 | What | Where |
@@ -28,6 +45,8 @@ pay — which, thanks to x402, now includes autonomous agents.
 | x402 payment, hand 1 | [0.0.7162784@1785370102.236031415](https://hashscan.io/testnet/transaction/0.0.7162784@1785370102.236031415) |
 | x402 payment, hand 2 | [0.0.7162784@1785370105.837095031](https://hashscan.io/testnet/transaction/0.0.7162784@1785370105.837095031) |
 | x402 payment, hand 3 | [0.0.7162784@1785370114.150315795](https://hashscan.io/testnet/transaction/0.0.7162784@1785370114.150315795) |
+| x402 payment, coinflip (0.01 HBAR) | [0.0.7162784@1785372344.692956578](https://hashscan.io/testnet/transaction/0.0.7162784@1785372344.692956578) |
+| x402 payment, random int (0.01 HBAR) | [0.0.7162784@1785372360.254508856](https://hashscan.io/testnet/transaction/0.0.7162784@1785372360.254508856) |
 
 In each payment: the **agent** (`0.0.6866966`) pays −0.05 HBAR, the **service** (`0.0.6914839`)
 receives +0.05 HBAR, and the **facilitator** (`0.0.7162784`, Blocky402) is the fee payer that
@@ -119,7 +138,15 @@ Offline sanity tests: `npx tsx src/tools/selftest.ts` · Typecheck: `pnpm typech
 | `GET /catalog` | free | prices, topic, trust model |
 | `GET /draw/deck` | 0.05 HBAR | 52-card shuffle + proof bundle |
 | `GET /draw/dice?count=2&sides=6` | 0.01 HBAR | dice rolls + proof bundle |
+| `GET /random/int?min=&max=&count=` | 0.01 HBAR | uniform integers + proof bundle |
+| `GET /random/bytes?n=32` | 0.01 HBAR | hex bytes + proof bundle |
+| `GET /random/coinflip` | 0.01 HBAR | heads/tails + proof bundle |
 | `GET /verify/:seq` | free | mirror-node lookup convenience |
+| `GET /` | free | live dashboard (table + payment/proof ledger) |
+
+Every paid route runs the same commit-reveal engine: commitment anchored to HCS pre-sale,
+seed revealed post-delivery, independently verifiable forever. `pnpm buy <path>` is a
+generic paying client — the blackjack agent is just one showcase customer.
 
 ## The agent is paranoid by design
 
