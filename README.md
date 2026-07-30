@@ -1,29 +1,38 @@
 # FairDeal 🎴
 
-**Trust-as-a-Service for autonomous agents — verifiable randomness, sold per draw over x402, settled on Hedera.**
+### Trust-as-a-Service for autonomous agents
 
-AI agents can already pay for APIs with x402. But what happens when they need something
-they can't simply *trust* — like randomness? Machine-to-machine commerce has no referee. When two agents need a fair coin flip, a lottery
-draw, an unbiased sample, or a shuffled deck — and neither trusts the other — there is no
-court to appeal to. The cryptographic fix (commit-reveal) has existed for years, but it's
-always been sold like enterprise software: SDKs, subscriptions, oracle contracts (Chainlink
-VRF and friends). If you need **one** fair draw, there's no counter to buy it at.
+AI agents can already pay for APIs. **Now they can buy trust.**
 
-FairDeal is that counter. It's an HTTP endpoint:
+FairDeal sells independently verifiable randomness over plain HTTP — fair shuffles, coin
+flips, uniform integers, random bytes, dice — one draw at a time, paid with x402, settled
+on Hedera. Every result is:
 
-1. `GET /draw/deck` → **`402 Payment Required`** — 0.05 HBAR
-2. Your agent signs an HBAR transfer (x402 exact scheme); a facilitator co-signs, pays the network fee, and settles it on Hedera
-3. You get a 52-card shuffle **plus a proof**: the shuffle's commitment hash was anchored to
-   Hedera Consensus Service *before you paid*, and the seed is revealed *after*
-4. Anyone, forever, can verify on the public mirror node that the deal was fair
+- **committed** to Hedera Consensus Service *before* you pay
+- **revealed** after delivery
+- **verifiable** by anyone, forever, from public data alone
 
-No account. No API key. No subscription. No trust. **Fairness as a commodity.**
+```
+commit → HCS timestamp → x402 payment → reveal → independent verification
+```
 
-Think Chainlink-VRF-shaped value, but consumable as a plain HTTP call by anything that can
-pay — which, thanks to x402, now includes autonomous agents.
+> **No account. No API key. No subscription. No trust.**
 
-**Blackjack is just the demo.** The primitive underneath is general: one commit-reveal engine,
-HCS-anchored, selling any shape of verifiable randomness per call —
+FairDeal transforms trust from something software has to *assume* into something software
+can *purchase and independently verify*. Today, getting verifiable randomness means
+integrating an oracle network (Chainlink VRF and friends) — contracts, subscriptions,
+SDKs — even if all you need is one fair draw. FairDeal makes it a normal HTTP purchase
+that autonomous software completes on its own. Blackjack is simply one customer.
+
+## The purchase, end to end
+
+1. `GET /draw/deck` → **`402 Payment Required`** — 0.05 HBAR, terms in the `PAYMENT-REQUIRED` header
+2. Your agent signs a partial HBAR transfer (x402 `exact` scheme); a facilitator co-signs,
+   pays the network fee, and settles it on Hedera
+3. You get the shuffle **plus a proof**: its commitment was anchored to HCS *before you
+   paid*, and the seed is revealed *after*
+4. Anyone can verify on the public mirror node that the deal was fair — including you,
+   before you accept the result
 
 | you need | endpoint | who buys it |
 |---|---|---|
