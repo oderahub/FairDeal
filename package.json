@@ -1,0 +1,32 @@
+{
+  "name": "fairdeal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FairDeal — provably-fair randomness sold per draw via x402 micropayments on Hedera. Commit-reveal shuffles anchored to HCS.",
+  "type": "module",
+  "scripts": {
+    "server": "tsx src/server/index.ts",
+    "agent": "tsx src/agent/blackjack.ts",
+    "verify": "tsx src/tools/verify.ts",
+    "setup:topic": "tsx src/tools/create-topic.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "^2.85.0",
+    "@x402/core": "^2.20.0",
+    "@x402/express": "^2.20.0",
+    "@x402/fetch": "^2.20.0",
+    "@x402/hedera": "^2.20.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.1.2",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2"
+  }
+}
